@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>معرض السيارات المتكامل</title>
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#fff; --accent:#4f46e5; --muted:#6b7280; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial; background:var(--bg); color:#111}
+    header{background:linear-gradient(90deg,#0f172a,#111827); color:#fff; padding:18px 20px}
+    header .wrap{max-width:1200px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    header h1{margin:0;font-size:20px}
+    .container{max-width:1200px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:300px 1fr;gap:18px}
+    /* sidebar */
+    .panel{background:var(--card);border-radius:10px;padding:14px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    .panel h3{margin:0 0 10px;font-size:16px}
+    label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+    input[type="text"], input[type="number"], select{width:100%;padding:8px;border:1px solid #e6e9ef;border-radius:8px;margin-bottom:10px}
+    .row{display:flex;gap:8px}
+    .row > *{flex:1}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-ghost{background:transparent;border:1px solid #e6e9ef}
+    .small{font-size:13px;padding:6px 10px}
+    /* main */
+    .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
+    .stats{color:var(--muted);font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+    .card{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,0.06);display:flex;flex-direction:column}
+    .card img{width:100%;height:150px;object-fit:cover}
+    .card-body{padding:12px;flex:1;display:flex;flex-direction:column;gap:8px}
+    .title{font-weight:600;font-size:15px}
+    .meta{color:var(--muted);font-size:13px}
+    .price{color:var(--danger);font-weight:700;font-size:16px}
+    .actions{display:flex;gap:8px;margin-top:auto}
+    .fav{margin-right:auto;cursor:pointer;border-radius:6px;padding:6px 8px;border:1px solid #eee;background:#fff}
+    .fav.active{background:#fee2e2;color:var(--danger);border-color:#fecaca}
+    /* modal */
+    .modal-back{position:fixed;inset:0;background:rgba(2,6,23,0.5);display:none;align-items:center;justify-content:center;padding:20px;z-index:60}
+    .modal{background:var(--card);width:100%;max-width:900px;border-radius:10px;overflow:auto;max-height:90vh}
+    .modal .head{display:flex;justify-content:space-between;align-items:center;padding:14px;border-bottom:1px solid #f1f3f6}
+    .modal .content{display:grid;grid-template-columns:1fr 320px;gap:14px;padding:14px}
+    .img-large{width:100%;height:320px;object-fit:cover;border-radius:8px}
+    .detail-list{list-style:none;padding:0;margin:0;color:var(--muted)}
+    .detail-list li{padding:6px 0;border-bottom:1px dashed #f1f3f6}
+    .close{background:#f3f4f6;border-radius:8px;padding:8px 10px;border:0;cursor:pointer}
+    /* compare bar */
+    .compare-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#fff;padding:10px 12px;border-radius:999px;box-shadow:0 8px 30px rgba(2,6,23,0.12);display:flex;gap:10px;align-items:center;z-index:50}
+    .compare-pill{display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid #eef2ff}
+    .compare-pill button{border:0;background:transparent;cursor:pointer}
+    /* responsive */
+    @media (max-width:980px){.container{grid-template-columns:1fr;}.modal .content{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div>
+      <h1>معرض السيارات المتكامل</h1>
+      <div style="font-size:13px;color:#cbd5e1;margin-top:4px">اعرض، قارن، واحجز تجربة قيادة — صفحة بسيطة وبدون إعداد سيرفر</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <div id="favCount" style="background:#111827;color:#fff;padding:8px 10px;border-radius:8px;font-size:14px">المفضلة: 0</div>
+      <button class="btn btn-primary small" id="clearStorage">إعادة ضبط</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- Sidebar / فلترة -->
+  <aside class="panel">
+    <h3>بحث وفلترة</h3>
+    <label>بحث (ماركة، موديل، سنة)</label>
+    <input type="text" id="search" placeholder="اكتب لبحث سريع..." />
+
+    <label>الماركة</label>
+    <select id="makeSelect">
+      <option value="الكل">الكل</option>
+    </select>
+
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <div style="flex:1">
+        <label>سعر أدنى ($)</label>
+        <input type="number" id="minPrice" value="0" min="0" />
+      </div>
+      <div style="flex:1">
+        <label>سعر أقصى ($)</label>
+        <input type="number" id="maxPrice" value="100000" min="0" />
+      </div>
+    </div>
+
+    <label>ترتيب</label>
+    <select id="sortBy">
+      <option value="newest">الأحدث أولاً (سنة)</option>
+      <option value="price-asc">السعر: الأقل أولًا</option>
+      <option value="price-desc">السعر: الأعلى أولًا</option>
+      <option value="mileage-asc">الأقل عدادًا</option>
+    </select>
+
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="applyFilters" class="btn btn-primary">تطبيق</button>
+      <button id="resetFilters" class="btn btn-ghost">إعادة</button>
+    </div>
+
+    <hr style="margin:12px 0;border:none;border-top:1px solid #f1f3f6" />
+    <h3>حجوزات سابقة</h3>
+    <div id="bookingsList" style="font-size:13px;color:var(--muted)">لا توجد حجوزات بعد.</div>
+  </aside>
+
+  <!-- Main content -->
+  <section>
+    <div class="toolbar">
+      <div class="stats">عرض السيارات — <span id="resultCount">0</span> نتيجة</div>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="quickSearch" placeholder="بحث سريع..." />
+        <button id="toggleCompare" class="btn btn-ghost small">تفعيل المقارنة</button>
+      </div>
+    </div>
+
+    <div class="grid" id="carsGrid">
+      <!-- بطاقات السيارات تولد هنا بواسطة JS -->
+    </div>
+  </section>
+
+</main>
+
+<!-- Modal تفاصيل -->
+<div class="modal-back" id="modalBack" role="dialog" aria-hidden="true">
+  <div class="modal" aria-modal="true">
+    <div class="head">
+      <div>
+        <strong id="modalTitle">تفاصيل السيارة</strong>
+        <div id="modalSubtitle" style="color:var(--muted);font-size:13px"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="close" id="openCompareFromModal">أضف للمقارنة</button>
+        <button class="close" id="closeModal">إغلاق</button>
+      </div>
+    </div>
+    <div class="content">
+      <div>
+        <img id="modalImg" class="img-large" src="" alt="car image" />
+        <p id="modalDesc" style="margin-top:10px;color:var(--muted)"></p>
+        <ul class="detail-list" id="modalDetails"></ul>
+      </div>
+      <aside style="background:#f8fafc;padding:12px;border-radius:8px">
+        <h4 style="margin:0 0 8px">احجز تجربة قيادة</h4>
+        <form id="bookingForm">
+          <input type="text" id="bkName" placeholder="الاسم الكامل" required style="width:100%;padding:8px;margin-bottom:8px;border-radius:8px;border:1px solid #e6e9ef" />
+          <input type="text" id="bkPhone" placeholder="رقم الهاتف" required style="width:100%;padding:8px;margin-bottom:8px;border-radius:8px;border:1px solid #e6e9ef" />
+          <input type="date" id="bkDate" required style="width:100%;padding:8px;margin-bottom:8px;border-radius:8px;border:1px solid #e6e9ef" />
+          <textarea id="bkNotes" placeholder="ملاحظات (اختياري)" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6e9ef;height:80px"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn btn-primary" type="submit">إرسال الحجز</button>
+            <button class="btn btn-ghost" type="button" id="cancelBooking">إلغاء</button>
+          </div>
+        </form>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- Compare bar -->
+<div id="compareBar" class="compare-bar" style="display:none">
+  <div id="compareList" style="display:flex;gap:8px"></div>
+  <button id="doCompare" class="btn btn-primary small">قارن</button>
+  <button id="clearCompare" class="btn small">مسح</button>
+</div>
+
+<script>
+/* === بيانات السيارات (يمكن تعديلها أو جلبها من API لاحقًا) === */
+const sampleCars = [
+  { id:1, make:"Toyota", model:"Corolla", year:2020, price:14000, mileage:42000, fuel:"بنزين", transmission:"اوتوماتيك", color:"فضي", image:"https://images.unsplash.com/photo-1542362567-b07e54358753?q=80&w=1200&auto=format&fit=crop", description:"تويوتا كورولا نظيفة، صيانة دورية، حالة ممتازة مناسبة للعائلة والمدينة."},
+  { id:2, make:"BMW", model:"320i", year:2018, price:22000, mileage:68000, fuel:"بنزين", transmission:"اوتوماتيك", color:"أسود", image:"https://images.unsplash.com/photo-1511919884226-fd3cad34687c?q=80&w=1200&auto=format&fit=crop", description:"سيارة رياضية فاخرة وخفيفة قيادتها، مجهزة بنظام ترفيهي متقدم."},
+  { id:3, make:"Hyundai", model:"Elantra", year:2022, price:17000, mileage:15000, fuel:"بنزين", transmission:"اوتوماتيك", color:"أزرق", image:"https://images.unsplash.com/photo-1600267164886-6ee9bd3d24f8?q=80&w=1200&auto=format&fit=crop", description:"موديل 2022 مع ضمان وكيل صالح، مثالية للاستخدام اليومي."},
+  { id:4, make:"Nissan", model:"X-Trail", year:2019, price:20000, mileage:54000, fuel:"ديزل", transmission:"اوتوماتيك", color:"أبيض", image:"https://images.unsplash.com/photo-1549924231-f129b911e442?q=80&w=1200&auto=format&fit=crop", description:"كروس أوفر عائلية، مساحة داخلية واسعة ونظام دفع ثنائي/رباعي قابل للتحويل."},
+];
+
+/* === حالة واجهة المستخدم وتخزين محلي === */
+let state = {
+  cars: sampleCars.slice(),
+  q: '',
+  make: 'الكل',
+  minPrice: 0,
+  maxPrice: 100000,
+  sortBy: 'newest',
+  favorites: JSON.parse(localStorage.getItem('favCars') || '[]'),
+  bookings: JSON.parse(localStorage.getItem('bookings') || '[]'),
+  compareMode: false,
+  compareSet: new Set(JSON.parse(localStorage.getItem('compareSet') || '[]')),
+  selectedCar: null
+};
+
+/* عناصر DOM */
+const carsGrid = document.getElementById('carsGrid');
+const resultCount = document.getElementById('resultCount');
+const makeSelect = document.getElementById('makeSelect');
+const favCount = document.getElementById('favCount');
+const bookingsList = document.getElementById('bookingsList');
+const modalBack = document.getElementById('modalBack');
+const modalTitle = document.getElementById('modalTitle');
+const modalSubtitle = document.getElementById('modalSubtitle');
+const modalImg = document.getElementById('modalImg');
+const modalDesc = document.getElementById('modalDesc');
+const modalDetails = document.getElementById('modalDetails');
+const bookingForm = document.getElementById('bookingForm');
+const compareBar = document.getElementById('compareBar');
+const compareList = document.getElementById('compareList');
+
+/* تهيئة الخيارات (الماركات) */
+function populateMakes(){
+  const makes = Array.from(new Set(state.cars.map(c=>c.make)));
+  makeSelect.innerHTML = '<option value="الكل">الكل</option>';
+  makes.forEach(m=> makeSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`));
+}
+
+/* فلترة وترتيب */
+function getFiltered(){
+  let arr = state.cars.filter(c=>{
+    const text = (c.make + ' ' + c.model + ' ' + c.year).toLowerCase();
+    if(state.q && !text.includes(state.q.toLowerCase())) return false;
+    if(state.make !== 'الكل' && c.make !== state.make) return false;
+    if(c.price < state.minPrice) return false;
+    if(c.price > state.maxPrice) return false;
+    return true;
+  });
+
+  if(state.sortBy === 'price-asc') arr.sort((a,b)=>a.price-b.price);
+  else if(state.sortBy === 'price-desc') arr.sort((a,b)=>b.price-a.price);
+  else if(state.sortBy === 'mileage-asc') arr.sort((a,b)=>a.mileage-b.mileage);
+  else arr.sort((a,b)=>b.year-a.year);
+
+  return arr;
+}
+
+/* رسم البطاقات */
+function renderCars(){
+  const arr = getFiltered();
+  carsGrid.innerHTML = '';
+  resultCount.textContent = arr.length;
+  arr.forEach(car=>{
+    const isFav = state.favorites.includes(car.id);
+    const inCompare = state.compareSet.has(car.id);
+    const el = document.createElement('div');
+    el.className='card';
+    el.innerHTML = `
+      <img src="${car.image}" alt="${escapeHtml(car.make+' '+car.model)}" loading="lazy" />
+      <div class="card-body">
+        <div class="title">${escapeHtml(car.make)} ${escapeHtml(car.model)} · ${car.year}</div>
+        <div class="meta">${escapeHtml(car.fuel)} · ${escapeHtml(car.transmission)} · ${numberWithCommas(car.mileage)} كم</div>
+        <div class="price">$${numberWithCommas(car.price)}</div>
+        <div class="actions">
+          <button class="fav ${isFav?'active':''}" data-action="fav" data-id="${car.id}" title="إضافة للمفضلة">${isFav?'♥':'♡'}</button>
+          <button class="btn btn-primary small" data-action="details" data-id="${car.id}">عرض التفاصيل</button>
+          <button class="btn small" data-action="compare" data-id="${car.id}">${inCompare? '✓ مقارن' : 'أضف للمقارنة'}</button>
+        </div>
+      </div>`;
+    carsGrid.appendChild(el);
+  });
+  updateFavCount();
+}
+
+/* أحداث تفاعلية (تفويض حدث على الشبكة) */
+carsGrid.addEventListener('click', (e)=>{
+  const btn = e.target.closest('button, .fav');
+  if(!btn) return;
+  const action = btn.dataset.action;
+  const id = Number(btn.dataset.id);
+  if(action==='fav'){
+    toggleFav(id);
+  } else if(action==='details'){
+    openModal(id);
+  } else if(action==='compare'){
+    toggleCompareId(id);
+  }
+});
+
+/* وظائف المفضلات */
+function toggleFav(id){
+  if(state.favorites.includes(id)){
+    state.favorites = state.favorites.filter(x=>x!==id);
+  } else {
+    state.favorites.push(id);
+  }
+  localStorage.setItem('favCars', JSON.stringify(state.favorites));
+  renderCars();
+}
+
+/* عداد المفضلات */
+function updateFavCount(){
+  favCount.textContent = `المفضلة: ${state.favorites.length}`;
+}
+
+/* فتح النافذة التفصيلية */
+function openModal(id){
+  const car = state.cars.find(c=>c.id===id);
+  if(!car) return;
+  state.selectedCar = car;
+  modalTitle.textContent = `${car.make} ${car.model} · ${car.year}`;
+  modalSubtitle.textContent = `${car.color} · ${car.fuel} · ${car.transmission}`;
+  modalImg.src = car.image;
+  modalDesc.textContent = car.description;
+  modalDetails.innerHTML = `
+    <li>السعر: $${numberWithCommas(car.price)}</li>
+    <li>المسافة: ${numberWithCommas(car.mileage)} كم</li>
+    <li>اللون: ${escapeHtml(car.color)}</li>
+    <li>ناقل الحركة: ${escapeHtml(car.transmission)}</li>
+  `;
+  modalBack.style.display = 'flex';
+}
+
+/* إغلاق المودال */
+document.getElementById('closeModal').addEventListener('click', ()=>{ modalBack.style.display='none'; });
+modalBack.addEventListener('click', (e)=>{ if(e.target===modalBack) modalBack.style.display='none'; });
+
+/* نموذج الحجز */
+bookingForm.addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const car = state.selectedCar;
+  if(!car) return alert('اختر سيارة أولاً');
+  const bk = {
+    id: Date.now(),
+    carId: car.id,
+    carTitle: `${car.make} ${car.model} ${car.year}`,
+    name: document.getElementById('bkName').value.trim(),
+    phone: document.getElementById('bkPhone').value.trim(),
+    date: document.getElementById('bkDate').value,
+    notes: document.getElementById('bkNotes').value.trim()
+  };
+  state.bookings.unshift(bk);
+  localStorage.setItem('bookings', JSON.stringify(state.bookings));
+  renderBookings();
+  alert('تم إرسال طلب الحجز (محليًا) — تم حفظه في التخزين المحلي.');
+  bookingForm.reset();
+  modalBack.style.display='none';
+});
+
+/* إلغاء الحجز (نغلق المودال) */
+document.getElementById('cancelBooking').addEventListener('click', ()=> modalBack.style.display='none');
+
+/* عرض الحجوزات */
+function renderBookings(){
+  if(state.bookings.length===0){
+    bookingsList.textContent = 'لا توجد حجوزات بعد.';
+    return;
+  }
+  bookingsList.innerHTML = state.bookings.slice(0,5).map(b=>`<div style="margin-bottom:8px"><strong>${escapeHtml(b.carTitle)}</strong><div style="color:var(--muted);font-size:13px">${escapeHtml(b.name)} • ${escapeHtml(b.phone)} • ${escapeHtml(b.date)}</div></div>`).join('');
+}
+
+/* تطبيق/إعادة الفلاتر */
+document.getElementById('applyFilters').addEventListener('click', ()=>{
+  state.q = document.getElementById('search').value.trim();
+  state.make = document.getElementById('makeSelect').value;
+  state.minPrice = Number(document.getElementById('minPrice').value || 0);
+  state.maxPrice = Number(document.getElementById('maxPrice').value || 100000);
+  state.sortBy = document.getElementById('sortBy').value;
+  renderCars();
+});
+document.getElementById('resetFilters').addEventListener('click', ()=>{
+  document.getElementById('search').value='';
+  document.getElementById('makeSelect').value='الكل';
+  document.getElementById('minPrice').value=0;
+  document.getElementById('maxPrice').value=100000;
+  document.getElementById('sortBy').value='newest';
+  state.q=''; state.make='الكل'; state.minPrice=0; state.maxPrice=100000; state.sortBy='newest';
+  renderCars();
+});
+
+/* بحث سريع */
+document.getElementById('quickSearch').addEventListener('input', (e)=>{
+  state.q = e.target.value.trim();
+  renderCars();
+});
+
+/* إعادة ضبط التخزين (مسح المفضلات والحجوزات والمقارنة) */
+document.getElementById('clearStorage').addEventListener('click', ()=>{
+  if(!confirm('هل تريد إعادة ضبط جميع البيانات المحفوظة محليًا؟')) return;
+  localStorage.removeItem('favCars'); localStorage.removeItem('bookings'); localStorage.removeItem('compareSet');
+  state.favorites=[]; state.bookings=[]; state.compareSet = new Set();
+  renderCars(); renderBookings(); renderCompareBar();
+});
+
+/* --- مقارنات --- */
+document.getElementById('toggleCompare').addEventListener('click', ()=>{
+  state.compareMode = !state.compareMode;
+  document.getElementById('toggleCompare').textContent = state.compareMode? 'تعطيل المقارنة' : 'تفعيل المقارنة';
+  renderCars();
+  renderCompareBar();
+});
+function toggleCompareId(id){
+  if(!state.compareMode) {
+    alert('شغّل وضع المقارنة أولًا (زر تفعيل المقارنة).');
+    return;
+  }
+  if(state.compareSet.has(id)) state.compareSet.delete(id);
+  else {
+    if(state.compareSet.size>=3) { alert('يمكن مقارنة حتى 3 سيارات فقط'); return; }
+    state.compareSet.add(id);
+  }
+  localStorage.setItem('compareSet', JSON.stringify(Array.from(state.compareSet)));
+  renderCars(); renderCompareBar();
+}
+function renderCompareBar(){
+  if(state.compareSet.size===0 || !state.compareMode){ compareBar.style.display='none'; return; }
+  compareBar.style.display='flex';
+  compareList.innerHTML = '';
+  Array.from(state.compareSet).forEach(id=>{
+    const car = state.cars.find(c=>c.id===id);
+    if(!car) return;
+    const pill = document.createElement('div');
+    pill.className='compare-pill';
+    pill.innerHTML = `<strong style="font-size:13px">${escapeHtml(car.make)} ${escapeHtml(car.model)}</strong><button data-id="${id}">✕</button>`;
+    compareList.appendChild(pill);
+    pill.querySelector('button').addEventListener('click', ()=>{ state.compareSet.delete(id); localStorage.setItem('compareSet', JSON.stringify(Array.from(state.compareSet))); renderCompareBar(); renderCars(); });
+  });
+}
+document.getElementById('clearCompare').addEventListener('click', ()=>{ state.compareSet = new Set(); localStorage.removeItem('compareSet'); renderCompareBar(); renderCars(); });
+document.getElementById('doCompare').addEventListener('click', ()=>{
+  if(state.compareSet.size<2) return alert('اختر سيارتين على الأقل للمقارنة');
+  // بناء نافذة مقارنة بسيطة
+  const ids = Array.from(state.compareSet);
+  const cars = ids.map(id=> state.cars.find(c=>c.id===id));
+  let html = '<div style="padding:14px"><h3>مقارنة السيارات</h3><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">';
+  cars.forEach(c=>{
+    html += `<div style="background:#fff;padding:10px;border-radius:8px;min-width:200px;box-shadow:0 6px 18px rgba(2,6,23,0.06)"><strong>${escapeHtml(c.make)} ${escapeHtml(c.model)}</strong><div style="color:var(--muted);margin-top:6px">سنة: ${c.year}</div><div style="color:var(--muted)">سعر: $${numberWithCommas(c.price)}</div><div style="color:var(--muted)">عداد: ${numberWithCommas(c.mileage)} كم</div></div>`;
+  });
+  html += '</div></div>';
+  // عرض في نافذة منبثقة بسيطة
+  const w = window.open('', '_blank', 'width=900,height=600');
+  w.document.write('<head><meta charset="utf-8"><title>مقارنة</title></head><body style="font-family:Arial;padding:12px;background:#f7fafc">'+html+'</body>');
+});
+
+/* زر إضافة سيارة للمقارنة من داخل المودال */
+document.getElementById('openCompareFromModal').addEventListener('click', ()=>{
+  if(!state.selectedCar) return;
+  if(!state.compareMode) state.compareMode = true;
+  toggleCompareId(state.selectedCar.id);
+});
+
+/* مساعدة: تهرب HTML بسيط */
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, (m)=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function numberWithCommas(x){ return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+/* تحميل البيانات الأولية وعرض */
+function init(){
+  populateMakes();
+  renderCars();
+  renderBookings();
+  renderCompareBar();
+}
+init();
+
+</script>
+
+</body>
+</html>
